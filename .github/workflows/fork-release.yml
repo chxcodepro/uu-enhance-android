@@ -1,0 +1,147 @@
+name: Fork auto release
+
+# Sync fork / gh repo sync 更新 master 后发布；采用源码或上游 Release 的新版本号。
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+env:
+  LSPATCH_VERSION: v1.2
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.version.outputs.code }}
+      name: ${{ steps.version.outputs.name }}
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: 检查源码、上游 Release 及已有版本
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/fork-release-version.py
+
+  release:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MOD_CODE: ${{ needs.version.outputs.code }}
+      MOD_NAME: ${{ needs.version.outputs.name }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: 编译指定版本的模块
+        run: |
+          ./gradlew --no-daemon :app:assembleRelease "-PmodVersionCode=$MOD_CODE" "-PmodVersionName=$MOD_NAME"
+          python3 - <<'PY'
+          import json, os
+          meta = json.load(open('app/build/outputs/apk/release/output-metadata.json'))['elements'][0]
+          assert str(meta['versionCode']) == os.environ['MOD_CODE']
+          assert meta['versionName'] == os.environ['MOD_NAME']
+          PY
+      - name: 下载官方 APK 并读取版本
+        id: app
+        run: |
+          mkdir -p work dist
+          curl -fL --retry 5 --retry-delay 3 --connect-timeout 30 \
+            -o work/uuyc.apk 'https://api.nrd.nie.163.com/api/v1/release/dl/2?channel=gwqd'
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess
+          aapt = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0/aapt2'
+          line = subprocess.check_output([str(aapt), 'dump', 'badging', 'work/uuyc.apk'], text=True).splitlines()[0]
+          assert re.search(r"name='([^']+)'", line)[1] == 'com.netease.uuremote'
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('name=' + re.search(r"versionName='([^']+)'", line)[1], file=output)
+          PY
+      - uses: actions/cache@v4
+        with:
+          path: .cache/lspatch
+          key: lspatch-${{ env.LSPATCH_VERSION }}-${{ runner.os }}
+      - name: 生成独立版并验证签名和嵌入模块
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SIG_BYPASS_LV: '2'
+          APP_VERSION: ${{ steps.app.outputs.name }}
+        run: |
+          MODULE="dist/io.github.miam1ku.uuunlocker-$TAG.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$MODULE"
+          scripts/patch-standalone.sh work/uuyc.apk "$MODULE" dist
+          PATCHED=(dist/*-lspatched.apk)
+          [ "${#PATCHED[@]}" -eq 1 ]
+          mv "${PATCHED[0]}" "dist/uuyc-$APP_VERSION-enhanced-$MOD_NAME.apk"
+          for apk in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          done
+          python3 - <<'PY'
+          import json, os, pathlib, zipfile
+          module = pathlib.Path(f'dist/io.github.miam1ku.uuunlocker-{os.environ["TAG"]}.apk')
+          with zipfile.ZipFile(module) as apk:
+              assert apk.testzip() is None
+              assert b'com.netease.uuremote' in apk.read('META-INF/xposed/scope.list')
+          standalone = pathlib.Path(f'dist/uuyc-{os.environ["APP_VERSION"]}-enhanced-{os.environ["MOD_NAME"]}.apk')
+          with zipfile.ZipFile(standalone) as apk:
+              config = json.loads(apk.read('assets/lspatch/config.json'))
+              assert config['sigBypassLevel'] == 2 and config['originalSignature']
+              assert not config['useManager']
+              assert apk.read('assets/lspatch/modules/io.github.miam1ku.uuunlocker.apk') == module.read_bytes()
+          PY
+          (cd dist && sha256sum -- *.apk > SHA256SUMS.txt)
+      - name: 生成发布说明
+        env:
+          APP_VERSION: ${{ steps.app.outputs.name }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          text = f'''UU 远程增强 {os.environ['MOD_NAME']}（versionCode {os.environ['MOD_CODE']}）。
+
+          基于官方 UU 远程 {os.environ['APP_VERSION']}，模块使用 libxposed API 102。
+
+          - io.github.miam1ku.uuunlocker-{os.environ['TAG']}.apk：LSPosed 模块。
+          - uuyc-{os.environ['APP_VERSION']}-enhanced-{os.environ['MOD_NAME']}.apk：无需 root 或 LSPosed 的独立运行版。
+          - SHA256SUMS.txt：文件校验和。
+
+          独立版与官方版包名相同、签名不同，不能同时安装；后续升级需要签名一致。
+
+          源码提交：{os.environ['GITHUB_SHA']}。适配说明和功能边界见仓库 README。
+          '''
+          pathlib.Path('dist/RELEASE_NOTES.md').write_text(text, encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: android-release
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: 发布本仓库 Release
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file dist/RELEASE_NOTES.md --draft=false --latest
+          else
+            gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$TAG" --notes-file dist/RELEASE_NOTES.md --latest
+          fi
