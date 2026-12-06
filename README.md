@@ -4,10 +4,10 @@
 
 **UU远程（`com.netease.uuremote`）本地会员能力解锁 · LSPosed 模块 + LSPatch 独立运行版**
 
-[![Release](https://img.shields.io/github/v/release/MiaM1ku/uu-enhance-android?style=flat-square&logo=github&logoColor=FFFFFF&label=%E7%89%88%E6%9C%AC&labelColor=24292F&color=3B434E)](https://github.com/MiaM1ku/uu-enhance-android/releases/latest)
-[![下载量](https://img.shields.io/github/downloads/MiaM1ku/uu-enhance-android/total?style=flat-square&logo=github&logoColor=FFFFFF&label=%E4%B8%8B%E8%BD%BD%E9%87%8F&labelColor=24292F&color=3B434E)](https://github.com/MiaM1ku/uu-enhance-android/releases)
-[![构建状态](https://img.shields.io/github/actions/workflow/status/MiaM1ku/uu-enhance-android/build.yml?style=flat-square&logo=githubactions&logoColor=58A6FF&label=%E6%9E%84%E5%BB%BA&labelColor=24292F)](https://github.com/MiaM1ku/uu-enhance-android/actions/workflows/build.yml)
-[![发布流水线](https://img.shields.io/github/actions/workflow/status/MiaM1ku/uu-enhance-android/publish.yml?style=flat-square&logo=githubactions&logoColor=58A6FF&label=%E5%8F%91%E5%B8%83&labelColor=24292F)](https://github.com/MiaM1ku/uu-enhance-android/actions/workflows/publish.yml)
+[![Release](https://img.shields.io/github/v/release/chxcodepro/uu-enhance-android?style=flat-square&logo=github&logoColor=FFFFFF&label=%E7%89%88%E6%9C%AC&labelColor=24292F&color=3B434E)](https://github.com/chxcodepro/uu-enhance-android/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/chxcodepro/uu-enhance-android/total?style=flat-square&logo=github&logoColor=FFFFFF&label=%E4%B8%8B%E8%BD%BD%E9%87%8F&labelColor=24292F&color=3B434E)](https://github.com/chxcodepro/uu-enhance-android/releases)
+[![构建状态](https://img.shields.io/github/actions/workflow/status/chxcodepro/uu-enhance-android/build.yml?style=flat-square&logo=githubactions&logoColor=58A6FF&label=%E6%9E%84%E5%BB%BA&labelColor=24292F)](https://github.com/chxcodepro/uu-enhance-android/actions/workflows/build.yml)
+[![发布流水线](https://img.shields.io/github/actions/workflow/status/chxcodepro/uu-enhance-android/fork-release.yml?style=flat-square&logo=githubactions&logoColor=58A6FF&label=%E5%8F%91%E5%B8%83&labelColor=24292F)](https://github.com/chxcodepro/uu-enhance-android/actions/workflows/fork-release.yml)
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-%E7%A4%BE%E5%8C%BA-3B434E?style=flat-square&labelColor=24292F)](https://linux.do)
 
 [![libxposed](https://img.shields.io/badge/libxposed-API%20102-3B434E?style=flat-square&logo=android&logoColor=3DDC84&labelColor=24292F)](https://github.com/libxposed/api)
