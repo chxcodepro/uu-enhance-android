@@ -8,9 +8,12 @@ import io.github.libxposed.api.XposedModule;
  */
 public final class ModuleMain extends XposedModule {
 
+    private HookRuntime runtime;
+
     @Override
     public void onModuleLoaded(ModuleLoadedParam param) {
-        Xlog.attach(this);
+        runtime = new ModernRuntime(this);
+        Xlog.attach(runtime);
         Xlog.i("模块已加载: process=" + param.getProcessName()
                 + " api=" + getApiVersion()
                 + " framework=" + getFrameworkName() + " " + getFrameworkVersion());
@@ -18,14 +21,14 @@ public final class ModuleMain extends XposedModule {
 
     @Override
     public void onPackageReady(PackageReadyParam param) {
-        Xlog.attach(this);
+        Xlog.attach(runtime);
         try {
             if (!Engine.TARGET.equals(param.getPackageName())) {
                 return;
             }
             Xlog.i("目标包就绪: " + param.getPackageName()
                     + " first=" + param.isFirstPackage());
-            Engine.start(this, param.getClassLoader(), param.getApplicationInfo());
+            Engine.start(runtime, param.getClassLoader(), param.getApplicationInfo());
         } catch (Throwable t) {
             Xlog.e("onPackageReady 异常", t);
         }

@@ -8,8 +8,8 @@ if (keystorePropsFile.exists()) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
 
-def modVersionCode = (project.findProperty('modVersionCode') ?: '1').toString().toInteger()
-def modVersionName = (project.findProperty('modVersionName') ?: '1.0.0').toString()
+def modVersionCode = (project.findProperty('modVersionCode') ?: '3').toString().toInteger()
+def modVersionName = (project.findProperty('modVersionName') ?: '1.0.2').toString()
 
 android {
     namespace 'io.github.miam1ku.uuunlocker'
@@ -33,6 +33,16 @@ android {
         }
     }
 
+    flavorDimensions += 'xposedApi'
+    productFlavors {
+        legacy {
+            dimension 'xposedApi'
+        }
+        modern {
+            dimension 'xposedApi'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
@@ -53,5 +63,7 @@ android {
 }
 
 dependencies {
-    compileOnly files('libs/libxposed-api-102.jar')
+    legacyCompileOnly files('libs/xposed-api-82.jar')
+    modernCompileOnly files('libs/libxposed-api-102.jar')
+    testImplementation 'junit:junit:4.13.2'
 }

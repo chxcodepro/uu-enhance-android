@@ -10,8 +10,6 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import io.github.libxposed.api.XposedModule;
-
 /** 初始化流程：拿 Context → 命中缓存或结构扫描 → 构建世界模型 → 装 hook。 */
 final class Engine {
 
@@ -22,7 +20,7 @@ final class Engine {
     private Engine() {
     }
 
-    static void start(final XposedModule mod, final ClassLoader cl, final ApplicationInfo ai) {
+    static void start(final HookRuntime mod, final ClassLoader cl, final ApplicationInfo ai) {
         if (cl == null) {
             Xlog.i("classloader 为空，跳过");
             return;
@@ -41,7 +39,7 @@ final class Engine {
         t.start();
     }
 
-    private static void run(XposedModule mod, ClassLoader cl, ApplicationInfo ai) {
+    private static void run(HookRuntime mod, ClassLoader cl, ApplicationInfo ai) {
         long t0 = System.currentTimeMillis();
         // 签名伪装最先装：应用的「非官方客户端」检测在启动早期就可能触发，
         // 且它不依赖会员解析结果，扫描失败也要生效

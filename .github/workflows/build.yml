@@ -26,14 +26,14 @@ jobs:
           cache: gradle
 
       - name: 编译
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease :app:testLegacyReleaseUnitTest :app:testModernReleaseUnitTest :app:lintLegacyRelease :app:lintModernRelease
 
       - name: 读取版本信息
         id: ver
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
-          meta = json.load(open("app/build/outputs/apk/release/output-metadata.json"))
+          meta = json.load(open("app/build/outputs/apk/legacy/release/output-metadata.json"))
           el = meta["elements"][0]
           print(f"code={el['versionCode']}")
           print(f"name={el['versionName']}")
@@ -41,10 +41,7 @@ jobs:
           PY
 
       - name: 收集产物
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk \
-             "dist/io.github.miam1ku.uuunlocker-${{ steps.ver.outputs.code }}-${{ steps.ver.outputs.name }}.apk"
+        run: python3 scripts/collect-modules.py
 
       - uses: actions/upload-artifact@v5
         with:

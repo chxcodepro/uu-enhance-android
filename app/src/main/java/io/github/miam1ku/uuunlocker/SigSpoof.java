@@ -12,9 +12,6 @@ import java.lang.reflect.Method;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import io.github.libxposed.api.XposedInterface;
-import io.github.libxposed.api.XposedModule;
-
 /**
  * 签名伪装兜底。
  *
@@ -41,7 +38,7 @@ final class SigSpoof {
     private SigSpoof() {
     }
 
-    static void install(XposedModule mod, ClassLoader cl, String apkPath, String packageName) {
+    static void install(HookRuntime mod, ClassLoader cl, String apkPath, String packageName) {
         if (sDone) {
             return;
         }
@@ -71,16 +68,13 @@ final class SigSpoof {
         }
     }
 
-    private static boolean hookOne(XposedModule mod, Method m) {
+    private static boolean hookOne(HookRuntime mod, Method m) {
         try {
-            mod.hook(m)
-                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                    .intercept(chain -> {
-                        Object result = chain.proceed();
+            mod.hook(m, null, call -> {
+                        Object result = call.getResult();
                         if (result instanceof PackageInfo) {
                             spoof((PackageInfo) result);
                         }
-                        return result;
                     });
             return true;
         } catch (Throwable t) {

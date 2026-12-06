@@ -7,26 +7,19 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import io.github.libxposed.api.XposedInterface;
-import io.github.libxposed.api.XposedModule;
-
-/** 所有 hook 的安装点。全部使用 libxposed API 102 的拦截器链（interceptor chain）模型。 */
+/** 所有 hook 的安装点，前后回调由对应框架的运行时适配。 */
 final class Hooks {
 
-    private interface Action {
-        Object run(XposedInterface.Chain chain) throws Throwable;
-    }
-
-    private final XposedModule mod;
+    private final HookRuntime mod;
     private final World w;
     private int count;
 
-    private Hooks(XposedModule mod, World w) {
+    private Hooks(HookRuntime mod, World w) {
         this.mod = mod;
         this.w = w;
     }
 
-    static int install(XposedModule mod, World w) {
+    static int install(HookRuntime mod, World w) {
         Hooks h = new Hooks(mod, w);
         h.baseValidity();
         h.grantGetters();
@@ -42,19 +35,26 @@ final class Hooks {
         return h.count;
     }
 
-    private void hook(Executable e, String what, Action action) {
+    private void hook(Executable e, String what, HookRuntime.Callback before,
+                      HookRuntime.Callback after) {
         if (e == null) {
             return;
         }
         try {
-            mod.hook(e)
-                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                    .intercept(action::run);
+            mod.hook(e, before, after);
             count++;
             Xlog.i("hook #" + count + " " + what + " :: " + describe(e));
         } catch (Throwable t) {
             Xlog.e("hook 失败 " + what + " :: " + e, t);
         }
+    }
+
+    private void after(Executable e, String what, HookRuntime.Callback callback) {
+        hook(e, what, null, callback);
+    }
+
+    private void before(Executable e, String what, HookRuntime.Callback callback) {
+        hook(e, what, callback, null);
     }
 
     private static String describe(Executable e) {
@@ -78,9 +78,8 @@ final class Hooks {
 
     /** A. 权益有效期判定恒 true（原始：start<=now<end）。 */
     private void baseValidity() {
-        hook(w.baseValid, "权益有效期", chain -> {
-            chain.proceed();
-            return Boolean.TRUE;
+        after(w.baseValid, "权益有效期", call -> {
+            call.setResult(Boolean.TRUE);
         });
     }
 
@@ -92,9 +91,8 @@ final class Hooks {
             }
             for (Method m : Refl.methods(c)) {
                 if (!Refl.isStatic(m) && m.getParameterTypes().length == 0 && m.getReturnType() == w.grant) {
-                    hook(m, "grant=" + c.getSimpleName(), chain -> {
-                        chain.proceed();
-                        return w.grantMember;
+                    after(m, "grant=" + c.getSimpleName(), call -> {
+                        call.setResult(w.grantMember);
                     });
                 }
             }
@@ -107,19 +105,19 @@ final class Hooks {
             final Method m = w.aggMethods.get(i);
             final int keyIdx = w.aggKeyIdx.get(i).intValue();
             final boolean listReturn = Collection.class.isAssignableFrom(m.getReturnType());
-            hook(m, listReturn ? "汇聚点(集合)" : "汇聚点(单值)", chain -> {
-                Object origin = chain.proceed();
-                Object k = keyIdx < chain.getArgs().size() ? chain.getArgs().get(keyIdx) : null;
+            after(m, listReturn ? "汇聚点(集合)" : "汇聚点(单值)", call -> {
+                Object k = keyIdx < call.getArgs().size() ? call.getArg(keyIdx) : null;
                 Object member = w.craftedFor(k);
                 if (member == null) {
-                    return origin;
+                    return;
                 }
                 if (listReturn) {
                     ArrayList<Object> l = new ArrayList<>();
                     l.add(member);
-                    return l;
+                    call.setResult(l);
+                } else {
+                    call.setResult(member);
                 }
-                return member;
             });
         }
     }
@@ -127,52 +125,48 @@ final class Hooks {
     /** D. 解锁判定恒 true（原逻辑 instanceof 能力接口 && 内置开关）。 */
     private void unlockChecks() {
         for (Method m : w.checkMethods) {
-            hook(m, "解锁判定", chain -> {
-                chain.proceed();
-                return Boolean.TRUE;
+            after(m, "解锁判定", call -> {
+                call.setResult(Boolean.TRUE);
             });
         }
     }
 
     /** E. 「权益项 -> 默认权益」映射直接给会员版实例。 */
     private void mapper() {
-        hook(w.mapperFn, "默认权益映射", chain -> {
-            Object origin = chain.proceed();
-            Object member = w.craftedFor(chain.getArg(0));
-            return member != null ? member : origin;
+        after(w.mapperFn, "默认权益映射", call -> {
+            Object member = w.craftedFor(call.getArg(0));
+            if (member != null) {
+                call.setResult(member);
+            }
         });
     }
 
     /** F. 会员等级 / 状态 / 到期文案。 */
     private void memberFunctions() {
         if (w.levelFn != null) {
-            hook(w.levelFn, "会员等级=GLOBAL_VIP", chain -> {
-                chain.proceed();
-                return w.globalVip;
+            after(w.levelFn, "会员等级=GLOBAL_VIP", call -> {
+                call.setResult(w.globalVip);
             });
         }
         if (w.boolFn != null) {
-            hook(w.boolFn, "是否会员=true", chain -> {
-                chain.proceed();
-                return Boolean.TRUE;
+            after(w.boolFn, "是否会员=true", call -> {
+                call.setResult(Boolean.TRUE);
             });
         }
         if (w.stateFn != null) {
-            hook(w.stateFn, "会员状态=ACTIVE", chain -> {
-                chain.proceed();
-                return w.activeState;
+            after(w.stateFn, "会员状态=ACTIVE", call -> {
+                call.setResult(w.activeState);
             });
         }
         if (w.expiryFn != null) {
-            hook(w.expiryFn, "到期文案", chain -> {
-                Object a0 = chain.getArg(0);
+            before(w.expiryFn, "到期文案", call -> {
+                Object a0 = call.getArg(0);
                 if (a0 instanceof Number) {
                     long v = ((Number) a0).longValue();
                     if (v > 1_700_000_000L && v < 3_000_000_000L) {
-                        return World.LEVEL_TEXT;
+                        call.setResult(World.LEVEL_TEXT);
                     }
                 }
-                return chain.proceed();
             });
         }
     }
@@ -191,10 +185,10 @@ final class Hooks {
         final int[] forged = new int[]{w.uExpireIdx, w.uMemberTypeIdx, w.uStateIdx};
         final Object[] values = new Object[]{Long.valueOf(World.EXPIRE),
                 Integer.valueOf(2), Integer.valueOf(1)};
-        hook(w.userCtor, "Userinfo 伪造", chain -> {
-            Object[] args = chain.getArgs().toArray();
+        before(w.userCtor, "Userinfo 伪造", call -> {
+            Object[] args = call.getArgs().toArray();
             if (!argsValid(args, forged)) {
-                return chain.proceed();
+                return;
             }
             int mask = 0;
             if (w.uMaskIdx >= 0 && args[w.uMaskIdx] instanceof Number) {
@@ -209,7 +203,7 @@ final class Hooks {
                 args[idx] = values[i];
             }
             args[w.uMaskIdx] = Integer.valueOf(mask);
-            return chain.proceed(args);
+            call.setArgs(args);
         });
     }
 
@@ -228,18 +222,17 @@ final class Hooks {
     /** H. 拦截「会员到期」推送。 */
     private void push() {
         for (Method m : w.pushMethods) {
-            hook(m, "到期推送拦截", chain -> {
-                if (!chain.getArgs().isEmpty()) {
-                    Object msg = chain.getArg(0);
+            before(m, "到期推送拦截", call -> {
+                if (!call.getArgs().isEmpty()) {
+                    Object msg = call.getArg(0);
                     if (msg != null) {
                         String name = msg.getClass().getName();
                         if (name.contains("MemberExpirationKickout") || name.contains("MemberExpiringSoon")) {
                             Xlog.i("拦截推送 " + name);
-                            return null;
+                            call.setResult(null);
                         }
                     }
                 }
-                return chain.proceed();
             });
         }
     }
@@ -251,14 +244,14 @@ final class Hooks {
             final boolean hasDesc = pt.length >= 3
                     && (pt[1] == boolean.class || pt[1] == Boolean.class)
                     && pt[2] == String.class;
-            hook(m, hasDesc ? "会员横幅" : "会员铭牌", chain -> {
-                Object[] args = chain.getArgs().toArray();
+            before(m, hasDesc ? "会员横幅" : "会员铭牌", call -> {
+                Object[] args = call.getArgs().toArray();
                 args[0] = w.globalVip;
                 if (hasDesc) {
                     args[1] = Boolean.FALSE;
                     args[2] = World.LEVEL_TEXT;
                 }
-                return chain.proceed(args);
+                call.setArgs(args);
             });
         }
     }
@@ -276,7 +269,7 @@ final class Hooks {
             }
             for (Method m : Refl.methods(c)) {
                 if (m.getName().equals(hint[1]) && m.getReturnType() == void.class) {
-                    hook(m, "推广横幅隐藏", chain -> null);
+                    before(m, "推广横幅隐藏", call -> call.setResult(null));
                 }
             }
         }
