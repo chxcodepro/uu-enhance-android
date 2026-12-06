@@ -48,7 +48,7 @@ UU远程（`com.netease.uuremote`）的本地会员能力解锁模块：LSPosed 
 安装后在 LSPosed 中启用并勾选 UU远程，再强行停止并重新打开目标应用。
 LSPosed 1.9.2 请选择不带 `-modern` 的 APK；其现代 API 的构造方法与 API 102 不兼容，
 单改 `minApiVersion` 无法修复 `ModuleMain.<init>` / `NoSuchMethodException`。
-独立版已嵌入现代模块，无需对它启用外部模块。
+独立版已嵌入现代模块，无需对它启用外部模块；传统入口检测到内嵌模块时会自动跳过。
 
 ## CI
 

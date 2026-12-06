@@ -10,6 +10,7 @@ TEMPLATE = """## UU远程增强 {mod_name} ({mod_code})
 
 本版新增传统 Xposed API 82 兼容模块，修复 LSPosed 1.9.2 加载现代入口时的
 `ModuleMain.<init>` / `NoSuchMethodException` 错误；同时保留 libxposed API 102 模块。
+传统模块检测到已内嵌本模块的 LSPatch 独立版时自动跳过，避免重复加载。
 
 ### 资产
 
