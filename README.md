@@ -19,8 +19,9 @@
 
 UU远程（`com.netease.uuremote`）的本地会员能力解锁模块：LSPosed 模块 + LSPatch 独立运行版，全部由 GitHub Actions 自动构建发布。
 
-- 源码：<https://github.com/MiaM1ku/uu-enhance-android>
-- 下载：<https://github.com/MiaM1ku/uu-enhance-android/releases/latest>
+- 本分支源码：<https://github.com/chxcodepro/uu-enhance-android>
+- 兼容版下载：<https://github.com/chxcodepro/uu-enhance-android/releases/latest>
+- 上游：<https://github.com/MiaM1ku/uu-enhance-android>
 - 模块商店：<https://github.com/Xposed-Modules-Repo/io.github.miam1ku.uuunlocker>
 
 > ⚠️ **仅供学习与研究用途**
@@ -30,17 +31,24 @@ UU远程（`com.netease.uuremote`）的本地会员能力解锁模块：LSPosed 
 > 请在下载后 24 小时内删除，使用产生的一切后果由使用者自行承担。
 
 
-- 框架：**libxposed API 102**（`io.github.libxposed:api:102.0.0`，compileOnly，不进包）
+- 框架：**传统 Xposed API 82+**（兼容 LSPosed 1.9.2）与 **libxposed API 102**，分开编译，API 依赖均为 compileOnly、不进包
 - 包名 / Xposed-Modules-Repo 仓库名：`io.github.miam1ku.uuunlocker`
-- 产物：模块 APK（约 28 KB）+ 独立运行版 APK（LSPatch 集成模式，装完即用）
+- 产物：传统兼容模块 APK + 现代模块 APK + 独立运行版 APK（LSPatch 集成模式，装完即用）
 
 ## 产物
 
 | 文件 | 说明 |
 |---|---|
-| `io.github.miam1ku.uuunlocker-<code>-<ver>.apk` | LSPosed 模块本体，作用域已固定 `com.netease.uuremote` |
+| `io.github.miam1ku.uuunlocker-<code>-<ver>.apk` | 传统兼容模块，适用于 LSPosed 1.9.2 等支持传统 Xposed API 82+ 的框架 |
+| `io.github.miam1ku.uuunlocker-<code>-<ver>-modern.apk` | 现代模块，仅适用于支持 libxposed API 102 的框架；独立版嵌入此模块 |
 | `uuyc-<官方版本>-enhanced-<模块版本>.apk` | 独立运行版：模块被 LSPatch 嵌进官方 APK，无需 root / LSPosed / LSPatch 管理器 |
 | `SHA256SUMS.txt` | 校验和 |
+
+两个模块的作用域均为 `com.netease.uuremote`，包名与签名相同，选择符合框架的一个安装。
+安装后在 LSPosed 中启用并勾选 UU远程，再强行停止并重新打开目标应用。
+LSPosed 1.9.2 请选择不带 `-modern` 的 APK；其现代 API 的构造方法与 API 102 不兼容，
+单改 `minApiVersion` 无法修复 `ModuleMain.<init>` / `NoSuchMethodException`。
+独立版已嵌入现代模块，无需对它启用外部模块。
 
 ## CI
 
@@ -53,12 +61,12 @@ UU远程（`com.netease.uuremote`）的本地会员能力解锁模块：LSPosed 
 
 `Release` 的关键步骤：
 
-1. `./gradlew :app:assembleRelease`，版本号从 APK 元数据读，release tag 用 `VersionCode-VersionName`（对应 XMR 规则）。
+1. `./gradlew :app:assembleRelease` 同时构建 `legacy` / `modern`，版本号从 APK 元数据读，release tag 用 `VersionCode-VersionName`（对应 XMR 规则）。
 2. `curl` 官方 APK：`https://api.nrd.nie.163.com/api/v1/release/dl/2?channel=gwqd`（302 到 `uuyc_<版本>.apk`），并从 APK 里读真实版本号。
 3. 下载 [JingMatrix/LSPatch](https://github.com/JingMatrix/LSPatch) 的 `lspatch-*-release.jar`（缓存），执行：
    ```bash
-   java -jar lspatch.jar 官方.apk -m 模块.apk -o dist -f \
-        -l 0 -k keystore/uu.jks <storepass> <alias> <keypass>
+   java -jar lspatch.jar 官方.apk -m 现代模块.apk -o dist -f \
+        -l 2 -k keystore/uu.jks <storepass> <alias> <keypass>
    ```
    产出 `*-lspatched.apk`（集成模式，模块被写进 `assets/lspatch/modules/`）。
 4. 发布到本仓库 Release，并（可选）同步到 `Xposed-Modules-Repo/io.github.miam1ku.uuunlocker`。
@@ -94,10 +102,10 @@ XMR 的规则（[README](https://github.com/Xposed-Modules-Repo/.github/blob/mai
 ### 发新版本
 
 ```bash
-# 手动触发（可覆盖模块版本号，会重发同名 tag 的 release）
-gh workflow run Release -f mod_version_code=2 -f mod_version_name=1.0.1
-# 或 push 任意 tag
-git tag -f 2-1.0.1 && git push -f origin 2-1.0.1
+# 手动触发（版本号应大于已发布版本）
+gh workflow run Release -f mod_version_code=3 -f mod_version_name=1.0.2
+# 或创建新 tag
+git tag 3-1.0.2 && git push origin 3-1.0.2
 ```
 
 版本号来自 `app/build.gradle` 的 `modVersionCode` / `modVersionName`（可用 `-PmodVersionCode=…` 覆盖），
@@ -107,18 +115,22 @@ release tag 由构建产物自动推成 `VersionCode-VersionName`，避免和 XM
 
 ```bash
 ./build.sh                      # = ./gradlew :app:assembleRelease
+python3 scripts/collect-modules.py  # 验证入口隔离并收集两个模块到 dist/
 ```
 
 要求：JDK 17+（CI 用 21）、Android SDK（compileSdk 35 / build-tools 35.0.0），`local.properties` 里写 `sdk.dir=`。
+构建输出分别在 `app/build/outputs/apk/{legacy,modern}/release/`。
+本地可设置 `GRADLE_USER_HOME` 为项目内 `.cache/gradle`，将下载缓存保留在项目内。
 
 ## 本地打独立版
 
 ```bash
 # 需要 JDK 21（LSPatch CLI 的字节码版本是 65）
 export JAVA_HOME=/path/to/jdk-21
-curl -L -o /tmp/uuyc.apk "https://api.nrd.nie.163.com/api/v1/release/dl/2?channel=gwqd"
-scripts/patch-standalone.sh /tmp/uuyc.apk \
-  app/build/outputs/apk/release/app-release.apk dist
+mkdir -p work
+curl -L -o work/uuyc.apk "https://api.nrd.nie.163.com/api/v1/release/dl/2?channel=gwqd"
+scripts/patch-standalone.sh work/uuyc.apk \
+  app/build/outputs/apk/modern/release/app-modern-release.apk dist
 ```
 
 脚本会自动下载并缓存 `lspatch.jar` 到 `.cache/lspatch/`，签名参数读 `keystore.properties`。
@@ -176,7 +188,7 @@ config.json，这个类直接跳过、零副作用。
 
 ```
 app/src/main/java/io/github/miam1ku/uuunlocker/
-  ModuleMain.java   libxposed 入口（XposedModule）
+  HookRuntime / HookCall   框架无关的前后回调与异常保护
   Engine.java       初始化：缓存 / 扫描 / 装 hook
   DexClasses.java   DEX class_defs 解析
   Discover.java     结构特征扫描 → 角色
@@ -185,7 +197,8 @@ app/src/main/java/io/github/miam1ku/uuunlocker/
   Hooks.java        全部 hook（拦截器链）
   SigSpoof.java     签名伪装兜底（读 lspatch config.json 的 originalSignature）
   Enums / Roles / Cache / Refl / Xlog
-app/src/main/resources/META-INF/xposed/{java_init.list,module.prop,scope.list}
+app/src/legacy/  传统 API 82 入口（LegacyModule / LegacyRuntime）、manifest 元数据与 assets/xposed_init
+app/src/modern/  现代 API 102 入口（ModuleMain / ModernRuntime）与 META-INF/xposed/ 配置
 scripts/patch-standalone.sh   LSPatch 打独立版
 scripts/fetch-lspatch.sh      下载并缓存 lspatch.jar
 scripts/release-notes.py      生成 Release 说明

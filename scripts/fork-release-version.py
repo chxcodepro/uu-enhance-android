@@ -49,6 +49,7 @@ def main():
         names = {asset["name"] for asset in existing["assets"]}
         publish = existing["draft"] or not (
             f"io.github.miam1ku.uuunlocker-{tag}.apk" in names
+            and f"io.github.miam1ku.uuunlocker-{tag}-modern.apk" in names
             and "SHA256SUMS.txt" in names
             and any(re.fullmatch(rf"uuyc-.+-enhanced-{re.escape(name)}\.apk", asset) for asset in names)
         )

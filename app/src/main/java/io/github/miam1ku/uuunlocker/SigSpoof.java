@@ -2,6 +2,7 @@ package io.github.miam1ku.uuunlocker;
 
 import android.content.pm.PackageInfo;
 import android.content.pm.Signature;
+import android.os.Build;
 import android.util.Base64;
 
 import org.json.JSONObject;
@@ -71,11 +72,11 @@ final class SigSpoof {
     private static boolean hookOne(HookRuntime mod, Method m) {
         try {
             mod.hook(m, null, call -> {
-                        Object result = call.getResult();
-                        if (result instanceof PackageInfo) {
-                            spoof((PackageInfo) result);
-                        }
-                    });
+                Object result = call.getResult();
+                if (result instanceof PackageInfo) {
+                    spoof((PackageInfo) result);
+                }
+            });
             return true;
         } catch (Throwable t) {
             Xlog.e("hook getPackageInfo 失败 " + m, t);
@@ -97,7 +98,7 @@ final class SigSpoof {
                     pi.signatures[i] = sOriginal;
                 }
             }
-            if (pi.signingInfo != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pi.signingInfo != null) {
                 Signature[] signers = pi.signingInfo.getApkContentsSigners();
                 if (signers != null) {
                     for (int i = 0; i < signers.length; i++) {

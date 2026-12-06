@@ -15,6 +15,12 @@ OUT_DIR=${3:-dist}
 
 [ -f "$ORIGIN_APK" ] || { echo "找不到原始 APK: $ORIGIN_APK" >&2; exit 1; }
 [ -f "$MODULE_APK" ] || { echo "找不到模块 APK: $MODULE_APK" >&2; exit 1; }
+python3 - "$MODULE_APK" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    if 'META-INF/xposed/java_init.list' not in apk.namelist():
+        sys.exit('独立版需要 modern 模块 APK，不能嵌入 legacy 兼容模块。')
+PY
 mkdir -p "$OUT_DIR"
 
 JAVA_MAJOR=$(java -XshowSettings:properties -version 2>&1 | awk -F'= ' '/java.specification.version/{print $2}' | tr -d ' ')

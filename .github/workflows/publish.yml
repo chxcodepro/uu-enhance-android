@@ -66,14 +66,15 @@ jobs:
           if [ -n "${{ inputs.mod_version_name }}" ]; then
             ARGS+=("-PmodVersionName=${{ inputs.mod_version_name }}")
           fi
-          ./gradlew --no-daemon :app:assembleRelease "${ARGS[@]}"
+          ./gradlew --no-daemon :app:assembleRelease :app:testLegacyReleaseUnitTest :app:testModernReleaseUnitTest "${ARGS[@]}"
+          python3 scripts/collect-modules.py
 
       - name: 读取模块版本
         id: ver
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
-          el = json.load(open("app/build/outputs/apk/release/output-metadata.json"))["elements"][0]
+          el = json.load(open("app/build/outputs/apk/legacy/release/output-metadata.json"))["elements"][0]
           print(f"code={el['versionCode']}")
           print(f"name={el['versionName']}")
           print(f"tag={el['versionCode']}-{el['versionName']}")
@@ -118,17 +119,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/io.github.miam1ku.uuunlocker-${{ steps.ver.outputs.code }}-${{ steps.ver.outputs.name }}.apk"
           # -l 2：在 PackageManager 层把签名伪装成官方签名。
           # UU远程 会比对 apk_signatures（SHA-256），-l 0 必定弹「当前客户端非官方版本」
           export SIG_BYPASS_LV=2
           scripts/patch-standalone.sh work/uuyc.apk \
-            "dist/io.github.miam1ku.uuunlocker-${{ steps.ver.outputs.code }}-${{ steps.ver.outputs.name }}.apk" \
+            "dist/io.github.miam1ku.uuunlocker-${{ steps.ver.outputs.code }}-${{ steps.ver.outputs.name }}-modern.apk" \
             dist
           PATCHED=$(ls dist/*-lspatched.apk | head -1)
           mv "$PATCHED" "dist/uuyc-${{ steps.appver.outputs.name }}-enhanced-${{ steps.ver.outputs.name }}.apk"
           ls -l dist
-          sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+          for apk in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          done
+          (cd dist && sha256sum -- *.apk > SHA256SUMS.txt)
 
       - uses: actions/upload-artifact@v5
         with:
@@ -143,17 +146,19 @@ jobs:
           APP_CODE: ${{ steps.appver.outputs.code }}
         run: |
           python3 scripts/release-notes.py \
-            --metadata app/build/outputs/apk/release/output-metadata.json \
+            --metadata app/build/outputs/apk/legacy/release/output-metadata.json \
             --out dist/RELEASE_NOTES.md
 
       - name: 发布到本仓库 Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: ${{ steps.ver.outputs.tag }}
           body_path: dist/RELEASE_NOTES.md
           files: |
             dist/io.github.miam1ku.uuunlocker-${{ steps.ver.outputs.code }}-${{ steps.ver.outputs.name }}.apk
+            dist/io.github.miam1ku.uuunlocker-${{ steps.ver.outputs.code }}-${{ steps.ver.outputs.name }}-modern.apk
             dist/uuyc-${{ steps.appver.outputs.name }}-enhanced-${{ steps.ver.outputs.name }}.apk
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true

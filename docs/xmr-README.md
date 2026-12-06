@@ -2,7 +2,7 @@
 
 # UU远程增强
 
-**UU远程（`com.netease.uuremote`）本地会员能力解锁 · 基于 libxposed API 102**
+**UU远程（`com.netease.uuremote`）本地会员能力解锁 · 传统 Xposed API 82+ / libxposed API 102**
 
 [![Release](https://img.shields.io/github/v/release/MiaM1ku/uu-enhance-android?style=flat-square&logo=github&logoColor=FFFFFF&label=%E7%89%88%E6%9C%AC&labelColor=24292F&color=3B434E)](https://github.com/MiaM1ku/uu-enhance-android/releases/latest)
 [![下载量](https://img.shields.io/github/downloads/MiaM1ku/uu-enhance-android/total?style=flat-square&logo=github&logoColor=FFFFFF&label=%E4%B8%8B%E8%BD%BD%E9%87%8F&labelColor=24292F&color=3B434E)](https://github.com/MiaM1ku/uu-enhance-android/releases)
@@ -32,13 +32,14 @@
 
 | 文件 | 适合谁 |
 |---|---|
-| `io.github.miam1ku.uuunlocker-<VersionCode>-<VersionName>.apk`（本仓库 release） | 已装 **LSPosed**（或 Vector 等支持 libxposed API 102 的框架） |
+| `io.github.miam1ku.uuunlocker-<VersionCode>-<VersionName>.apk`（本仓库 release） | LSPosed 1.9.2 等支持传统 Xposed API 82+ 的框架 |
+| `io.github.miam1ku.uuunlocker-<VersionCode>-<VersionName>-modern.apk`（源码仓库 release） | 支持 libxposed API 102 的现代框架 |
 | `uuyc-<官方版本>-enhanced-<模块版本>.apk`（[源码仓库 release](https://github.com/MiaM1ku/uu-enhance-android/releases)） | 不想折腾框架：LSPatch 集成模式把模块嵌进官方 APK，装完即用，不需要 root / LSPosed / LSPatch 管理器 |
 
 ## 安装（模块版）
 
 1. 安装 APK；
-2. LSPosed 里启用「UU远程增强」，作用域勾选 **UU远程**（`com.netease.uuremote`，已在模块 `scope.list` 里固定）；
+2. LSPosed 里启用「UU远程增强」，作用域勾选 **UU远程**（`com.netease.uuremote`，已在模块配置里推荐）；
 3. 强制停止 UU远程，再打开。
 
 日志过滤关键字 `UUUnlock` 可以看到角色解析、hook 数量与自检结果：
@@ -62,7 +63,8 @@ UUUnlock 自检: screen_quality{end=4102444799,valid=true} ...
 
 ## 兼容性
 
-- 模块：libxposed **API 102**（`minApiVersion=101`），LSPosed 1.10+ / Vector / LSPatch v1.2+
+- 传统模块：Xposed **API 82+**，包括 LSPosed 1.9.2
+- 现代模块：libxposed **API 102**（`minApiVersion=102`）；不适用于 LSPosed 1.9.2
 - 独立版：Android 9+（LSPatch 会把 minSdk 抬到 28）
 - 目前针对 UU远程 4.50.0（versionCode 450000）验证；结构特征识别对后续版本有一定容错，但大改版可能需要更新
 

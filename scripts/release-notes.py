@@ -6,16 +6,22 @@ import os
 
 TEMPLATE = """## UU远程增强 {mod_name} ({mod_code})
 
-目标应用：`com.netease.uuremote` {app_name}（versionCode {app_code}）；模块基于 libxposed **API 102**。
+目标应用：`com.netease.uuremote` {app_name}（versionCode {app_code}）。
+
+本版新增传统 Xposed API 82 兼容模块，修复 LSPosed 1.9.2 加载现代入口时的
+`ModuleMain.<init>` / `NoSuchMethodException` 错误；同时保留 libxposed API 102 模块。
 
 ### 资产
 
 - `io.github.miam1ku.uuunlocker-{mod_code}-{mod_name}.apk`
-  LSPosed 模块本体。需要 LSPosed（或任何支持 libxposed API 102 的框架），作用域 `com.netease.uuremote`。
+  **传统兼容模块**：适用于 LSPosed 1.9.2 等支持传统 Xposed API 82+ 的框架，作用域 `com.netease.uuremote`。
+- `io.github.miam1ku.uuunlocker-{mod_code}-{mod_name}-modern.apk`
+  **现代模块**：仅用于支持 libxposed API 102 的框架；不适用于 LSPosed 1.9.2。
 - `uuyc-{app_name}-enhanced-{mod_name}.apk`
   **独立运行版**：用 LSPatch 把模块直接嵌进 UU远程 官方 APK，安装即用，
   不需要 root / LSPosed / LSPatch 管理器。
-  签名与官方版不同，可与官方版共存；后续覆盖升级本独立版需要签名一致（本仓库使用固定自签名 key）。
+  使用现代模块；后续覆盖升级需要签名一致（本仓库使用固定自签名 key）。
+- `SHA256SUMS.txt`：以上三个 APK 的 SHA-256 校验和。
 
 ### 解锁内容
 
@@ -29,12 +35,17 @@ TEMPLATE = """## UU远程增强 {mod_name} ({mod_code})
 # 独立版（推荐，无需框架）
 adb install -r uuyc-{app_name}-enhanced-{mod_name}.apk
 
-# 模块版（已装 LSPosed 时）
+# 模块版（LSPosed 1.9.2 等传统框架）
 adb install -r io.github.miam1ku.uuunlocker-{mod_code}-{mod_name}.apk
 ```
 
-> 独立版的签名与官方 UU远程 不同：如果手机里已经装了官方版，两者可以并存（包名相同，需先装其一再装另一个会冲突，
-> 请先卸载其中一个，或直接用独立版替换官方版）。
+模块安装后在 LSPosed 中启用，勾选 UU远程，并强行停止后重新打开目标应用。
+两个模块 APK 包名和签名相同，选择符合框架的一个即可。
+
+独立版与官方 UU远程 **包名相同、签名不同，不能共存或直接覆盖官方版**。
+替换前请自行备份数据；已有本仓库独立版可覆盖升级。独立版已嵌入模块，不要同时对它启用外部模块。
+
+源码提交：{source_sha}。
 
 > ⚠️ **仅供学习与研究用途**：仅用于 Android 逆向与 Xposed 框架技术的个人学习与测试，
 > 不得商用，也不得用于违反服务条款的场景；请于下载后 24 小时内删除，后果自负。
@@ -53,6 +64,7 @@ def main() -> None:
         mod_code=element["versionCode"],
         app_name=os.environ.get("APP_NAME", "unknown"),
         app_code=os.environ.get("APP_CODE", "unknown"),
+        source_sha=os.environ.get("GITHUB_SHA", "local build"),
     )
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
