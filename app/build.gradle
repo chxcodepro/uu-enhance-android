@@ -8,8 +8,8 @@ if (keystorePropsFile.exists()) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
 
-def modVersionCode = (project.findProperty('modVersionCode') ?: '3').toString().toInteger()
-def modVersionName = (project.findProperty('modVersionName') ?: '1.0.2').toString()
+def modVersionCode = (project.findProperty('modVersionCode') ?: '4').toString().toInteger()
+def modVersionName = (project.findProperty('modVersionName') ?: '1.0.3').toString()
 
 android {
     namespace 'io.github.miam1ku.uuunlocker'
