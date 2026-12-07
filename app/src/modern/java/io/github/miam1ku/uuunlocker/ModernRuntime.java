@@ -17,7 +17,7 @@ final class ModernRuntime implements HookRuntime {
         module.hook(member)
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
-                    HookCall call = new HookCall(chain.getArgs().toArray(), null);
+                    HookCall call = new HookCall(chain.getThisObject(), chain.getArgs().toArray(), null);
                     call.apply(before);
                     if (!call.skipOriginal) {
                         call.result = chain.proceed(call.args);

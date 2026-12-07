@@ -5,11 +5,17 @@ import java.util.List;
 
 /** Mutable invocation shared by the legacy callbacks and modern interceptor. */
 final class HookCall {
+    final Object thisObject;
     final Object[] args;
     Object result;
     boolean skipOriginal;
 
     HookCall(Object[] args, Object result) {
+        this(null, args, result);
+    }
+
+    HookCall(Object thisObject, Object[] args, Object result) {
+        this.thisObject = thisObject;
         this.args = args;
         this.result = result;
     }

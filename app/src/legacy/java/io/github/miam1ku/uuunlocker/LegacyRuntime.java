@@ -13,7 +13,7 @@ final class LegacyRuntime implements HookRuntime {
         XposedBridge.hookMethod(member, new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
-                HookCall call = new HookCall(param.args, null);
+                HookCall call = new HookCall(param.thisObject, param.args, null);
                 call.apply(before);
                 if (call.skipOriginal) {
                     param.setResult(call.result);
@@ -25,7 +25,7 @@ final class LegacyRuntime implements HookRuntime {
                 if (param.hasThrowable()) {
                     return;
                 }
-                HookCall call = new HookCall(param.args, param.getResult());
+                HookCall call = new HookCall(param.thisObject, param.args, param.getResult());
                 call.apply(after);
                 if (call.skipOriginal) {
                     param.setResult(call.result);

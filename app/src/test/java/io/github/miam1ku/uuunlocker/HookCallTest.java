@@ -7,6 +7,15 @@ import static org.junit.Assert.*;
 /** Regression coverage for shared semantics across both Xposed runtimes. */
 public class HookCallTest {
     @Test
+    public void afterCallbackReceivesActivityReceiverWithoutChangingResult() {
+        Object receiver = new Object();
+        HookCall call = new HookCall(receiver, new Object[0], "original");
+        call.apply(invocation -> assertSame(receiver, invocation.thisObject));
+        assertEquals("original", call.result);
+        assertFalse(call.skipOriginal);
+    }
+
+    @Test
     public void constructorArgumentsReachOriginalWithoutSkippingIt() {
         Object[] original = {1, "name", 0L};
         HookCall call = new HookCall(original, null);

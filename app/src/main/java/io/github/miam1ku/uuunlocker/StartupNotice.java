@@ -10,9 +10,6 @@ import android.os.Looper;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 
-import io.github.libxposed.api.XposedInterface;
-import io.github.libxposed.api.XposedModule;
-
 /** 启动免责声明弹窗：每个进程启动展示一次，直至用户确认。 */
 final class StartupNotice {
 
@@ -37,24 +34,20 @@ final class StartupNotice {
     private StartupNotice() {
     }
 
-    static void install(XposedModule mod) {
+    static void install(HookRuntime mod) {
         if (sInstalled) {
             return;
         }
         sInstalled = true;
         try {
             Method onResume = Activity.class.getDeclaredMethod("onResume");
-            mod.hook(onResume)
-                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                    .intercept(chain -> {
-                        Object result = chain.proceed();
+            mod.hook(onResume, null, call -> {
                         if (!sAcknowledged) {
-                            Object self = chain.getThisObject();
+                            Object self = call.thisObject;
                             if (self instanceof Activity) {
                                 onActivityResumed((Activity) self);
                             }
                         }
-                        return result;
                     });
             Xlog.i("启动提示 hook 已安装");
         } catch (Throwable t) {
